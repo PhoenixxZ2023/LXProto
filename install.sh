@@ -14,16 +14,30 @@ esac
 if ! command -v curl >/dev/null || ! command -v jq >/dev/null; then
   apt-get update -qq && apt-get install -y -qq curl jq
 fi
-VERSION="$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" | jq -r .tag_name)"
+VERSION="$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" 2>/dev/null | jq -r .tag_name 2>/dev/null || true)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-curl -fsSL -o "$TMP/lxproto-server" "https://github.com/${GITHUB_REPO}/releases/download/${VERSION}/lxproto-server-${ARCH}"
-curl -fsSL -o "$TMP/lxproto-server.sha256" "https://github.com/${GITHUB_REPO}/releases/download/${VERSION}/lxproto-server-${ARCH}.sha256"
+if [[ -n "${VERSION}" && "${VERSION}" != "null" ]]; then
+  BASE="https://github.com/${GITHUB_REPO}/releases/download/${VERSION}"
+  MENUS_SHA=1
+else
+  # Sem release publicada: usa os binarios versionados em dist/ na main
+  VERSION="v0.9.1"
+  BASE="https://raw.githubusercontent.com/${GITHUB_REPO}/main/dist"
+  MENUS_SHA=0
+  echo "Sem release publicada; instalando binarios de dist/ (main)."
+fi
+curl -fsSL -o "$TMP/lxproto-server" "${BASE}/lxproto-server-${ARCH}"
+curl -fsSL -o "$TMP/lxproto-server.sha256" "${BASE}/lxproto-server-${ARCH}.sha256"
 (cd "$TMP" && sed "s|lxproto-server-${ARCH}|lxproto-server|" lxproto-server.sha256 | sha256sum -c -)
 install -m 0755 "$TMP/lxproto-server" "$INSTALL_DIR/lxproto-server"
 for menu in lxproto-menu.sh slowdns.sh; do
-  curl -fsSL -o "$TMP/$menu" "https://github.com/${GITHUB_REPO}/releases/download/${VERSION}/$menu"
-  curl -fsSL -o "$TMP/$menu.sha256" "https://github.com/${GITHUB_REPO}/releases/download/${VERSION}/$menu.sha256"
-  (cd "$TMP" && sha256sum -c "$menu.sha256")
+  if [[ "${MENUS_SHA}" == "1" ]]; then
+    curl -fsSL -o "$TMP/$menu" "${BASE}/$menu"
+    curl -fsSL -o "$TMP/$menu.sha256" "${BASE}/$menu.sha256"
+    (cd "$TMP" && sha256sum -c "$menu.sha256")
+  else
+    curl -fsSL -o "$TMP/$menu" "https://raw.githubusercontent.com/${GITHUB_REPO}/main/$menu"
+  fi
 done
 install -m 0755 "$TMP/lxproto-menu.sh" "$INSTALL_DIR/lxproto"
 install -m 0755 "$TMP/slowdns.sh" "$INSTALL_DIR/lxproto-slowdns"
@@ -31,12 +45,12 @@ mkdir -p "$CONFIG_DIR"
 # Preserva config existente em atualizacao (merge: mantem o do usuario,
 # completa campos novos do exemplo da mesma tag).
 if [[ -f "$CONFIG_DIR/config.json" ]]; then
-  curl -fsSL -o "$TMP/config.example.json" "https://raw.githubusercontent.com/${GITHUB_REPO}/${VERSION}/config.example.json" || true
+  curl -fsSL -o "$TMP/config.example.json" "https://raw.githubusercontent.com/${GITHUB_REPO}/${VERSION}/config.example.json" || curl -fsSL -o "$TMP/config.example.json" "https://raw.githubusercontent.com/${GITHUB_REPO}/main/config.example.json" || true
   if [[ -s "$TMP/config.example.json" ]] && jq -e . "$CONFIG_DIR/config.json" >/dev/null 2>&1; then
     jq -s '.[0] * .[1]' "$TMP/config.example.json" "$CONFIG_DIR/config.json" > "$TMP/config.merged.json"       && install -m 0600 "$TMP/config.merged.json" "$CONFIG_DIR/config.json"       && echo "Config existente preservada (campos novos completados)."
   fi
 else
-  curl -fsSL -o "$CONFIG_DIR/config.json" "https://raw.githubusercontent.com/${GITHUB_REPO}/${VERSION}/config.example.json"
+  curl -fsSL -o "$CONFIG_DIR/config.json" "https://raw.githubusercontent.com/${GITHUB_REPO}/${VERSION}/config.example.json" || curl -fsSL -o "$CONFIG_DIR/config.json" "https://raw.githubusercontent.com/${GITHUB_REPO}/main/config.example.json"
 fi
 echo "${VERSION#v}" > "$CONFIG_DIR/VERSION"
 # Limpeza de servicos legados conflitantes (so para/desativa, nao apaga dados)
