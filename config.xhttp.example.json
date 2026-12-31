@@ -1,0 +1,6 @@
+{
+  "_comentario": "Adicione este listener ao config.json so depois de ter certificado valido do dominio (Let's Encrypt). Sem ele, o XHTTP fica desativado e os outros modos continuam no ar.",
+  "host": "0.0.0.0", "port": 7443, "mode": "xhttp", "ssl": true, "ssh_port": 22,
+  "cert_file": "/etc/letsencrypt/live/SEU-DOMINIO/fullchain.pem",
+  "key_file": "/etc/letsencrypt/live/SEU-DOMINIO/privkey.pem"
+}

@@ -1,0 +1,39 @@
+{
+  "server": {
+    "stats_file": "/etc/lxproto/stats.json",
+    "auth": {
+      "enabled": false,
+      "file": "/etc/lxproto/credentials.json",
+      "url": ""
+    }
+  },
+  "proxy": {
+    "enabled": true,
+    "listen": [
+      {
+        "host": "0.0.0.0",
+        "port": 80,
+        "mode": "payload",
+        "ssl": false,
+        "message": "LXProto",
+        "ssh_port": 22
+      },
+      {
+        "host": "0.0.0.0",
+        "port": 443,
+        "mode": "ssl",
+        "ssl": true,
+        "message": "LXProto",
+        "ssh_port": 22
+      },
+      {
+        "host": "0.0.0.0",
+        "port": 7080,
+        "mode": "bhttp",
+        "ssl": false,
+        "message": "LXProto",
+        "ssh_port": 22
+      }
+    ]
+  }
+}
